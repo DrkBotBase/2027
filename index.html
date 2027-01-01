@@ -402,6 +402,7 @@
     </style>
 </head>
 <body>
+
     <canvas id="fireworksCanvas"></canvas>
     <div class="ambient-glow"></div>
 
@@ -452,7 +453,7 @@
                     ✨ Lanzar Fuegos
                 </button>
                 <button id="btnShare" class="btn btn-secondary" type="button">
-                    🔗 Compartir Contador
+                    🔗 Compartir Enlace
                 </button>
             </div>
         </main>
@@ -526,7 +527,7 @@
             setInterval(updateCountdown, 1000);
 
             const canvas = document.getElementById("fireworksCanvas");
-            const ctx = canvas.getContext("2d");
+            const ctx = canvas.getContext("2d", { alpha: false });
 
             const brandColors = [
                 "#0041f2",
@@ -536,6 +537,7 @@
                 "#d9f99d"
             ];
 
+            const MAX_PARTICLES = 280;
             let particles = [];
 
             function resizeCanvas() {
@@ -555,9 +557,9 @@
                     this.vx = Math.cos(angle) * speed;
                     this.vy = Math.sin(angle) * speed;
                     this.alpha = 1;
-                    this.decay = Math.random() * 0.015 + 0.012;
-                    this.size = Math.random() * 2.5 + 1;
-                    this.gravity = 0.04;
+                    this.decay = Math.random() * 0.018 + 0.014;
+                    this.size = Math.random() * 2.4 + 1.2;
+                    this.gravity = 0.045;
                 }
 
                 update() {
@@ -570,22 +572,21 @@
                 }
 
                 draw() {
-                    ctx.save();
-                    ctx.globalAlpha = Math.max(0, this.alpha);
-                    ctx.beginPath();
-                    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                    ctx.globalAlpha = this.alpha > 0 ? this.alpha : 0;
                     ctx.fillStyle = this.color;
-                    ctx.shadowBlur = 10;
-                    ctx.shadowColor = this.color;
-                    ctx.fill();
-                    ctx.restore();
+                    ctx.fillRect(this.x, this.y, this.size, this.size);
                 }
             }
 
             function launchFirework(x, y, intense = false) {
-                const count = intense ? 60 : 40;
+                const count = intense ? 50 : 32;
                 const color = brandColors[Math.floor(Math.random() * brandColors.length)];
                 const secondaryColor = brandColors[Math.floor(Math.random() * brandColors.length)];
+
+                if (particles.length + count > MAX_PARTICLES) {
+                    particles.splice(0, particles.length + count - MAX_PARTICLES);
+                }
+
                 for (let i = 0; i < count; i++) {
                     const pColor = i % 3 === 0 ? secondaryColor : color;
                     particles.push(new Particle(x, y, pColor, intense ? 1.2 : 1));
@@ -594,19 +595,24 @@
 
             function animate() {
                 requestAnimationFrame(animate);
-                ctx.fillStyle = "rgba(5, 12, 24, 0.22)";
+                ctx.globalCompositeOperation = "source-over";
+                ctx.globalAlpha = 1;
+                ctx.fillStyle = "rgba(5, 12, 24, 0.24)";
                 ctx.fillRect(0, 0, canvas.width, canvas.height);
 
+                ctx.globalCompositeOperation = "lighter";
                 for (let i = particles.length - 1; i >= 0; i--) {
                     const p = particles[i];
                     p.update();
-                    p.draw();
                     if (p.alpha <= 0) {
                         particles.splice(i, 1);
+                    } else {
+                        p.draw();
                     }
                 }
+                ctx.globalAlpha = 1;
 
-                const spawnChance = isCelebrating ? 0.08 : 0.02;
+                const spawnChance = isCelebrating ? 0.06 : 0.018;
                 if (Math.random() < spawnChance) {
                     launchFirework(
                         Math.random() * canvas.width,
@@ -646,17 +652,33 @@
                     setTimeout(() => {
                         launchFirework(
                             Math.random() * canvas.width * 0.7 + canvas.width * 0.15,
-                            Math.random() * canvas.height * 0.4 + canvas.height * 0.15,
+                            Math.random() * canvas.height * 0.73 + canvas.height * 0.12,
                             true
                         );
                     }, i * 180);
                 }
             });
 
-            btnShare.addEventListener("click", () => {
-                const url = window.location.href;
+            btnShare.addEventListener("click", async () => {
+                const shareData = {
+                    title: "MEJV Soluciones Digitales",
+                    text: "Feliz Año 2027 • MEJV",
+                    url: window.location.href
+                };
+
+                if (navigator.share) {
+                    try {
+                        await navigator.share(shareData);
+                        return;
+                    } catch (err) {
+                        if (err.name === "AbortError") {
+                            return;
+                        }
+                    }
+                }
+
                 const tempInput = document.createElement("input");
-                tempInput.value = url;
+                tempInput.value = shareData.text + " " + shareData.url;
                 document.body.appendChild(tempInput);
                 tempInput.select();
                 tempInput.setSelectionRange(0, 99999);
@@ -664,7 +686,7 @@
                     document.execCommand("copy");
                     showToast("¡Enlace copiado al portapapeles!");
                 } catch (err) {
-                    showToast("No se pudo copiar el enlace.");
+                    showToast("No se pudo compartir el enlace.");
                 }
                 document.body.removeChild(tempInput);
             });
